@@ -12,7 +12,7 @@ Jogo de **damas brasileiras** (8×8, captura obrigatória, lei da maioria, dama 
 - Login com Google opcional (desligado por padrão)
 
 ## Atualizar na hospedagem
-Abra `https://seu-site/damas/atualizador.php` e clique em **Atualizar agora**. Ele baixa a versão mais recente deste repositório no GitHub e substitui os arquivos do jogo, sem tocar na pasta `data/` (contas, partidas, ranking e `config.json`) nem no `.htaccess` da raiz. Nada é apagado; o registro fica em `data/atualizador.log`. Precisa da extensão `zip` do PHP (normalmente já ativa).
+Abra `https://seu-site/damas/atualizador.php` e clique em **Atualizar agora**. Ele baixa a versão mais recente deste repositório no GitHub e substitui os arquivos do jogo, sem tocar na pasta `data/` (contas, partidas, ranking e `config.json`) e só cria o `.htaccess` da raiz se ele ainda não existir. Nada é apagado; o registro fica em `data/atualizador.log`. Precisa da extensão `zip` do PHP (normalmente já ativa).
 
 ## Estrutura
 - `js/engine.js` — regras e IA (JS puro, usado na página e no worker)
