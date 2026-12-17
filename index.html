@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icone.svg">
-<link rel="stylesheet" href="css/damas.css?v=2">
+<link rel="stylesheet" href="css/damas.css?v=3">
 </head>
 <body class="theme-madeira">
 <div id="app">
@@ -50,10 +50,14 @@
     <div class="menu-grid">
       <div class="card">
         <h2>Nova partida</h2>
+        <h3>Adversário</h3>
+        <div class="seg v2" id="modeSeg"><button type="button" data-m="ai" class="on">💻 Computador</button><button type="button" data-m="2p">👥 2 jogadores <small>no mesmo aparelho</small></button></div>
+        <div id="aiOpts">
         <h3>Nível do computador</h3>
         <div id="levels" class="levels"></div>
         <h3>Suas peças</h3>
         <div class="seg" id="colorSeg"><button type="button" data-c="w" class="on"><i class="pc w"></i>Brancas <small>começam</small></button><button type="button" data-c="b"><i class="pc b"></i>Pretas</button><button type="button" data-c="r">🎲 Sorteio</button></div>
+        </div>
         <label class="switch big"><input id="optHints" type="checkbox"><span class="trk"></span><span class="lbl"><b>Dicas do treinador</b><small>Mostra o melhor lance, explica a jogada e avalia as suas.</small></span></label>
         <button id="btnStart" class="btn primary big" type="button">Começar partida</button>
         <button id="btnResume" class="btn ghost" type="button" hidden></button>
@@ -97,7 +101,7 @@
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><button id="mClose" class="x" type="button" aria-label="Fechar">✕</button><div id="mBody"></div></div></div>
 <div id="toast" class="toast" role="status"></div>
 
-<script src="js/engine.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/engine.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

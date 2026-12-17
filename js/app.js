@@ -14,7 +14,7 @@
   const THEMES = ['madeira', 'verde', 'azul', 'grafite'];
   const S = {user: null, csrf: '', google: '', prefs: {theme: 'madeira', sound: true, hints: false}};
   try { const p = JSON.parse(localStorage.getItem('dm_prefs') || 'null'); if (p) Object.assign(S.prefs, p); } catch (e) {}
-  let menuLevel = Number(localStorage.getItem('dm_level')) || 2, menuColor = localStorage.getItem('dm_color') || 'w';
+  let menuLevel = Number(localStorage.getItem('dm_level')) || 2, menuColor = localStorage.getItem('dm_color') || 'w', menuMode = localStorage.getItem('dm_mode') === '2p' ? '2p' : 'ai';
 
   /* ── API ─────────────────────────────────────────────────────── */
   async function api(path, body) {
@@ -49,9 +49,10 @@
   }
 
   /* ── partida ──────────────────────────────────────────────────── */
-  const G = {level: 2, me: 1, board: null, side: 1, hist: [], log: [], over: false, busy: false, sel: null, token: 0, hint: null, hintsUsed: false, undoUsed: false, hints: false, kingOnly: 0, hashes: [], last: null, moves: []};
+  const G = {mode: 'ai', level: 2, me: 1, board: null, side: 1, hist: [], log: [], over: false, busy: false, sel: null, token: 0, hint: null, hintsUsed: false, undoUsed: false, hints: false, kingOnly: 0, hashes: [], last: null, moves: []};
   const els = new Map(); let sqEls = [];
-  const flip = () => G.me === -1;
+  const vsAI = () => G.mode !== '2p';
+  const flip = () => vsAI() && G.me === -1;   // a dois, as brancas ficam sempre embaixo
   const disp = sq => { const r = sq >> 3, c = sq & 7; return flip() ? [7 - r, 7 - c] : [r, c]; };
   const fmt = m => { const names = [D.sqName(m.from)].concat(m.path.map(D.sqName)); return names.join(m.caps.length ? ':' : '-'); };
   const sameMove = (a, b) => a.from === b.from && a.path.join() === b.path.join();
@@ -70,13 +71,13 @@
   function markLast() { sqEls.forEach(e => e && e.classList.remove('last')); if (G.last) G.last.forEach(sq => sqEls[sq].classList.add('last')); }
 
   function newGame(opts) {
-    Object.assign(G, {level: opts.level, me: opts.me, board: D.initialBoard(), side: 1, hist: [], log: [], over: false, busy: false, sel: null, token: G.token + 1, hint: null, hintsUsed: !!opts.hintsUsed, undoUsed: !!opts.undoUsed, hints: !!opts.hints, kingOnly: 0, last: null});
+    Object.assign(G, {mode: opts.mode === '2p' ? '2p' : 'ai', level: opts.level, me: opts.me, board: D.initialBoard(), side: 1, hist: [], log: [], over: false, busy: false, sel: null, token: G.token + 1, hint: null, hintsUsed: !!opts.hintsUsed, undoUsed: !!opts.undoUsed, hints: !!opts.hints, kingOnly: 0, last: null});
     G.hashes = [D.hashOf(G.board, 1)];
-    buildBoard(); syncPieces(); renderMoves(); updateBars(); $('#optHintsGame').checked = G.hints; $('#coachCard').hidden = !G.hints; $('#coachText').innerHTML = '';
+    buildBoard(); syncPieces(); renderMoves(); updateBars(); $('#btnDraw').hidden = !vsAI(); $('#optHintsGame').checked = G.hints; $('#coachCard').hidden = !G.hints; $('#coachText').innerHTML = '';
     show('game'); markLast();
   }
   function restoreGame(sv) {
-    newGame({level: sv.level, me: sv.color === 'b' ? -1 : 1, hints: sv.hints, hintsUsed: sv.hints_used, undoUsed: sv.undo_used});
+    newGame({mode: sv.mode, level: sv.level, me: sv.color === 'b' ? -1 : 1, hints: sv.hints, hintsUsed: sv.hints_used, undoUsed: sv.undo_used});
     for (const arr of sv.moves) { const mvs = D.genMoves(G.board, G.side), m = mvs.find(x => x.from === arr[0] && x.path.join() === arr.slice(1).join()); if (!m) break; applyLogic(m); }
     syncPieces(); renderMoves(); updateBars(); markLast();
   }
@@ -97,7 +98,13 @@
   function counts() { let w = 0, b = 0; for (const sq of D.DARK) { const v = G.board[sq]; if (v > 0) w++; else if (v < 0) b++; } return {w, b}; }
   function updateBars() {
     const c = counts(), me = G.me, opp = -me, mine = me === 1 ? c.w : c.b, theirs = me === 1 ? c.b : c.w, lv = LV[G.level - 1];
-    const cap = (n, col) => `<span class="cap">${'<i class="' + col + '"></i>'.repeat(12 - n)}</span>`;
+    const cap = (n, col) => `<span class="cap">${('<i class="' + col + '"></i>').repeat(12 - n)}</span>`;
+    if (!vsAI()) {   // a dois: pretas em cima, brancas embaixo
+      $('#barOpp').innerHTML = `<div class="av">⚫</div><div class="nm">Jogador 2<small>Pretas</small></div>${cap(c.w, 'w')}`;
+      $('#barMe').innerHTML = `<div class="av">⚪</div><div class="nm">Jogador 1<small>Brancas</small></div>${cap(c.b, 'b')}`;
+      $('#barOpp').classList.toggle('active', !G.over && G.side === -1); $('#barMe').classList.toggle('active', !G.over && G.side === 1);
+      return;
+    }
     $('#barOpp').innerHTML = `<div class="av">💻</div><div class="nm">Computador<small>Nível ${lv.n} · ${lv.name}</small></div>${cap(mine, me === 1 ? 'w' : 'b')}`;
     $('#barMe').innerHTML = `<div class="av">🙂</div><div class="nm">${esc(S.user ? S.user.name : 'Você')}<small>${me === 1 ? 'Brancas' : 'Pretas'}</small></div>${cap(theirs, me === 1 ? 'b' : 'w')}`;
     $('#barOpp').classList.toggle('active', !G.over && G.side === opp); $('#barMe').classList.toggle('active', !G.over && G.side === me);
@@ -111,7 +118,8 @@
   async function afterMove() {
     if (G.over) return;
     const moves = D.genMoves(G.board, G.side);
-    if (!moves.length) return finish(G.side === G.me ? 'loss' : 'win', G.side === G.me ? 'Você ficou sem lances.' : 'O computador ficou sem lances.');
+    if (!vsAI()) G.me = G.side;   // a dois: quem joga é sempre "a vez"
+    if (!moves.length) return vsAI() ? finish(G.side === G.me ? 'loss' : 'win', G.side === G.me ? 'Você ficou sem lances.' : 'O computador ficou sem lances.') : finish2(-G.side, `As ${G.side === 1 ? 'brancas' : 'pretas'} ficaram sem lances.`);
     if (G.kingOnly >= 40) return finish('draw', '20 lances seguidos só com damas, sem captura.');
     const h = G.hashes[G.hashes.length - 1]; if (G.hashes.filter(x => x === h).length >= 3) return finish('draw', 'A mesma posição se repetiu 3 vezes.');
     G.moves = moves;
@@ -119,7 +127,7 @@
   }
   function humanTurn(moves) {
     G.busy = false; G.sel = null; const forced = moves[0].caps.length > 0;
-    setTurn(`<b>Sua vez</b> (${G.me === 1 ? 'brancas' : 'pretas'})<small>${forced ? '⚠ Captura obrigatória' + (moves[0].caps.length > 1 ? ' — a que come mais peças' : '') : 'Toque em uma peça para ver as jogadas.'}</small>`, true);
+    setTurn(`<b>${vsAI() ? 'Sua vez' : 'Vez do jogador ' + (G.me === 1 ? '1' : '2')}</b> (${G.me === 1 ? 'brancas' : 'pretas'})<small>${forced ? '⚠ Captura obrigatória' + (moves[0].caps.length > 1 ? ' — a que come mais peças' : '') : 'Toque em uma peça para ver as jogadas.'}</small>`, true);
     if (forced) new Set(moves.map(m => m.from)).forEach(sq => { const e = els.get(sq); if (e) e.classList.add('can'); });
     if (G.hints) requestHint();
   }
@@ -138,7 +146,7 @@
     const own = Math.sign(G.board[sq]) === G.me;
     if (G.sel) {
       const nxt = G.sel.cands.filter(m => m.path[G.sel.step] === sq);
-      if (nxt.length) { G.sel.cands = nxt; G.sel.step++; if (nxt.length === 1 && nxt[0].path.length === G.sel.step) { const m = nxt[0]; G.sel = null; coachAfter(m); if (G.coachNote) $('#coachText').innerHTML = G.coachNote + '<p class="sub">Aguarde a resposta do computador…</p>'; return doMove(m); } return showTargets(); }
+      if (nxt.length) { G.sel.cands = nxt; G.sel.step++; if (nxt.length === 1 && nxt[0].path.length === G.sel.step) { const m = nxt[0]; G.sel = null; coachAfter(m); if (G.coachNote) $('#coachText').innerHTML = G.coachNote + (vsAI() ? '<p class="sub">Aguarde a resposta do computador…</p>' : ''); return doMove(m); } return showTargets(); }
     }
     if (own) { const c = G.moves.filter(m => m.from === sq); if (!c.length) { if (G.moves[0].caps.length) toast('Você precisa fazer a captura obrigatória.', true); else toast('Essa peça está bloqueada.', true); sfx('bad'); return; } clearMarks(); if (G.moves[0].caps.length) new Set(G.moves.map(m => m.from)).forEach(s => { const e = els.get(s); if (e) e.classList.add('can'); }); G.sel = {from: sq, cands: c, step: 0}; sfx('click'); return showTargets(); }
     if (G.sel) { G.sel = null; clearMarks(); if (G.hints && G.hint) showHint(G.hint); }
@@ -189,7 +197,19 @@
   }
 
   /* ── fim de jogo ──────────────────────────────────────────────── */
+  // a dois: winner = 1 (brancas), -1 (pretas) ou 0 (empate). Não entra nas estatísticas nem no ranking.
+  function finish2(winner, reason) {
+    if (G.over) return; G.over = true; G.busy = false; G.token++; clearMarks(); $('#thinking').hidden = true; updateBars();
+    const title = winner ? `Jogador ${winner === 1 ? '1 (brancas)' : '2 (pretas)'} venceu!` : 'Empate';
+    setTurn(`<b>${title}</b><small>${esc(reason)}</small>`, false); sfx(winner ? 'win' : 'click');
+    if (S.user) { api('save.php', {action: 'clear'}); S.user.game = null; }
+    modal(`<div class="res"><div class="big">${winner ? '🏆' : '🤝'}</div><h2>${title}</h2><p>${esc(reason)}</p><p class="sub">2 jogadores · ${Math.ceil(G.log.length / 2)} lances</p>
+      <div class="row"><button class="btn primary" id="rAgain" type="button">Jogar de novo</button><button class="btn" id="rMenu" type="button">Menu</button></div></div>`, null);
+    $('#rAgain').onclick = () => { closeModal(); newGame({mode: '2p', level: G.level, me: 1, hints: G.hints}); afterMove(); };
+    $('#rMenu').onclick = () => { closeModal(); goMenu(); };
+  }
   async function finish(result, reason) {
+    if (!vsAI()) return finish2(result === 'draw' ? 0 : result === 'win' ? G.me : -G.me, reason);
     if (G.over) return; G.over = true; G.busy = false; G.token++; clearMarks(); $('#thinking').hidden = true; updateBars();
     setTurn(`<b>${result === 'win' ? 'Você venceu!' : result === 'loss' ? 'Você perdeu' : 'Empate'}</b><small>${reason}</small>`, false);
     sfx(result === 'win' ? 'win' : result === 'loss' ? 'lose' : 'click');
@@ -198,18 +218,18 @@
     const assisted = G.hintsUsed || G.undoUsed;
     modal(`<div class="res"><div class="big">${result === 'win' ? '🏆' : result === 'loss' ? '😔' : '🤝'}</div><h2>${result === 'win' ? 'Vitória!' : result === 'loss' ? 'Derrota' : 'Empate'}</h2><p>${esc(reason)}</p>${pts ? `<div class="pts">+${pts} ponto${pts > 1 ? 's' : ''}${assisted ? ' (com ajuda: metade)' : ''}</div>` : ''}${extra}<p class="sub">Nível ${G.level} · ${LV[G.level - 1].name} · ${Math.ceil(G.log.length / 2)} lances</p>
       <div class="row"><button class="btn primary" id="rAgain" type="button">Jogar de novo</button><button class="btn" id="rMenu" type="button">Menu</button></div></div>`, null);
-    $('#rAgain').onclick = () => { closeModal(); const lv = G.level, me = G.me, h = G.hints; newGame({level: lv, me, hints: h}); afterMove(); };
+    $('#rAgain').onclick = () => { closeModal(); const lv = G.level, me = G.me, h = G.hints; newGame({mode: 'ai', level: lv, me, hints: h}); afterMove(); };
     $('#rMenu').onclick = () => { closeModal(); goMenu(); };
   }
   let saveT = null;
-  function persist() { if (!S.user || G.over) return; clearTimeout(saveT); saveT = setTimeout(() => { const g = {level: G.level, color: G.me === -1 ? 'b' : 'w', hints: G.hints, hints_used: G.hintsUsed, undo_used: G.undoUsed, moves: G.log.map(x => x.p)}; S.user.game = g; api('save.php', {action: 'save', game: g}); }, 350); }
+  function persist() { if (!S.user || G.over) return; clearTimeout(saveT); saveT = setTimeout(() => { const g = {mode: G.mode, level: G.level, color: vsAI() && G.me === -1 ? 'b' : 'w', hints: G.hints, hints_used: G.hintsUsed, undo_used: G.undoUsed, moves: G.log.map(x => x.p)}; S.user.game = g; api('save.php', {action: 'save', game: g}); }, 350); }
 
   /* ── controles da partida ─────────────────────────────────────── */
   $('#btnUndo').onclick = () => {
-    if (G.over) return; let i = -1; for (let k = G.hist.length - 1; k >= 0; k--) if (G.hist[k].side === G.me) { i = k; break; }
+    if (G.over) return; let i = -1; if (!vsAI()) i = G.hist.length - 1; else for (let k = G.hist.length - 1; k >= 0; k--) if (G.hist[k].side === G.me) { i = k; break; }
     if (i < 0) return toast('Ainda não há lance seu para desfazer.', true);
-    G.token++; const h = G.hist[i]; G.board = Int8Array.from(h.board); G.side = h.side; G.kingOnly = h.kingOnly; G.last = h.last; G.hashes.length = h.hashes; G.hist.length = i; G.log.length = i; G.undoUsed = true; G.hint = null; G.coachNote = '';
-    $('#thinking').hidden = true; syncPieces(); markLast(); renderMoves(); updateBars(); clearMarks(); G.busy = false; persist(); G.moves = D.genMoves(G.board, G.side); humanTurn(G.moves); toast('Lance desfeito. (Partidas com desfazer valem metade dos pontos.)');
+    G.token++; const h = G.hist[i]; G.board = Int8Array.from(h.board); G.side = h.side; G.kingOnly = h.kingOnly; G.last = h.last; G.hashes.length = h.hashes; G.hist.length = i; G.log.length = i; if (vsAI()) G.undoUsed = true; if (!vsAI()) G.me = G.side; G.hint = null; G.coachNote = '';
+    $('#thinking').hidden = true; syncPieces(); markLast(); renderMoves(); updateBars(); clearMarks(); G.busy = false; persist(); G.moves = D.genMoves(G.board, G.side); humanTurn(G.moves); toast(vsAI() ? 'Lance desfeito. (Partidas com desfazer valem metade dos pontos.)' : 'Lance desfeito.');
   };
   $('#btnHintNow').onclick = () => { if (G.over || G.side !== G.me) return toast('Aguarde a sua vez.', true); G.hint ? showHint(G.hint) : requestHint(true); };
   $('#optHintsGame').onchange = e => { G.hints = e.target.checked; S.prefs.hints = G.hints; savePrefs(); $('#coachCard').hidden = !G.hints; if (!G.hints) { clearMarks(); G.hint = null; $('#coachText').innerHTML = ''; } else if (!G.over && G.side === G.me) requestHint(); persist(); };
@@ -218,7 +238,7 @@
     toast('Propondo empate…'); const r = await think(G.board, G.side, {level: 4, depth: 6, time: 600, noise: 0, blunder: 0}); const aiScore = -r.score;   // visão do computador
     if (aiScore <= 25) finish('draw', 'O computador aceitou o empate.'); else toast('O computador recusou o empate.', true);
   };
-  $('#btnResign').onclick = () => { if (G.over) return; modal('<h2>Desistir da partida?</h2><p>Conta como derrota.</p><div class="row"><button class="btn danger" id="yRes" type="button">Desistir</button><button class="btn" id="nRes" type="button">Continuar jogando</button></div>'); $('#nRes').onclick = closeModal; $('#yRes').onclick = () => { closeModal(); finish('loss', 'Você desistiu.'); }; };
+  $('#btnResign').onclick = () => { if (G.over) return; modal('<h2>Desistir da partida?</h2><p>' + (vsAI() ? 'Conta como derrota.' : `A vitória vai para as ${G.side === 1 ? 'pretas' : 'brancas'}.`) + '</p><div class="row"><button class="btn danger" id="yRes" type="button">Desistir</button><button class="btn" id="nRes" type="button">Continuar jogando</button></div>'); $('#nRes').onclick = closeModal; $('#yRes').onclick = () => { closeModal(); if (vsAI()) finish('loss', 'Você desistiu.'); else finish2(-G.side, `O jogador ${G.side === 1 ? '1 (brancas)' : '2 (pretas)'} desistiu.`); }; };
   $('#btnMenu').onclick = () => { if (!G.over && G.log.length) { modal('<h2>Voltar ao menu?</h2><p>A partida fica salva e você poderá continuar depois.</p><div class="row"><button class="btn primary" id="yMenu" type="button">Ir ao menu</button><button class="btn" id="nMenu" type="button">Ficar</button></div>'); $('#nMenu').onclick = closeModal; $('#yMenu').onclick = () => { closeModal(); G.token++; goMenu(); }; } else { G.token++; goMenu(); } };
 
   /* ── menu ─────────────────────────────────────────────────────── */
@@ -233,12 +253,14 @@
     $('#stRank').onclick = showRanking; $('#stHelp').onclick = showHelp;
   }
   function goMenu() {
-    renderLevels(); renderStats(); $$('#colorSeg button').forEach(b => b.classList.toggle('on', b.dataset.c === menuColor)); $('#optHints').checked = !!S.prefs.hints;
-    const r = $('#btnResume'), g = S.user && S.user.game; if (g && g.moves) { r.hidden = false; r.textContent = `↻ Continuar partida (nível ${g.level} · ${Math.ceil(g.moves.length / 2)} lances)`; } else r.hidden = true;
+    renderLevels(); renderStats(); $$('#colorSeg button').forEach(b => b.classList.toggle('on', b.dataset.c === menuColor)); syncMode(); $('#optHints').checked = !!S.prefs.hints;
+    const r = $('#btnResume'), g = S.user && S.user.game; if (g && g.moves) { r.hidden = false; r.textContent = `↻ Continuar partida (${g.mode === '2p' ? '2 jogadores' : 'nível ' + g.level} · ${Math.ceil(g.moves.length / 2)} lances)`; } else r.hidden = true;
     show('menu');
   }
+  function syncMode() { $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === menuMode)); $('#aiOpts').hidden = menuMode !== 'ai'; }
+  $$('#modeSeg button').forEach(b => b.onclick = () => { menuMode = b.dataset.m; localStorage.setItem('dm_mode', menuMode); syncMode(); sfx('click'); });
   $$('#colorSeg button').forEach(b => b.onclick = () => { menuColor = b.dataset.c; localStorage.setItem('dm_color', menuColor); $$('#colorSeg button').forEach(x => x.classList.toggle('on', x === b)); sfx('click'); });
-  $('#btnStart').onclick = () => { ac(); const c = menuColor === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : menuColor, hints = $('#optHints').checked; S.prefs.hints = hints; savePrefs(); if (S.user) api('save.php', {action: 'clear'}); newGame({level: menuLevel, me: c === 'b' ? -1 : 1, hints}); afterMove(); };
+  $('#btnStart').onclick = () => { ac(); const c = menuColor === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : menuColor, hints = $('#optHints').checked; S.prefs.hints = hints; savePrefs(); if (S.user) api('save.php', {action: 'clear'}); newGame({mode: menuMode, level: menuLevel, me: menuMode === 'ai' && c === 'b' ? -1 : 1, hints}); afterMove(); };
   $('#btnResume').onclick = () => { ac(); restoreGame(S.user.game); afterMove(); };
 
   /* ── ranking, regras, usuário, tema, som ──────────────────────── */
@@ -276,7 +298,7 @@
     if (j.error) { err.textContent = j.error; err.hidden = false; return; }
     await afterLogin();
   });
-  async function afterLogin() { await loadMe(); if (!S.user) return enterAuth(); syncTop(); $('#btnUser').hidden = false; $('#btnUser').textContent = '👤 ' + S.user.name.split(' ')[0]; goMenu(); }
+  async function afterLogin() { await loadMe(); if (!S.user) return enterAuth(); syncTop(); $('#btnUser').hidden = false; $('#btnUser').innerHTML = '👤<span class="unm"> ' + esc(S.user.name.split(' ')[0]) + '</span>'; goMenu(); }
   function enterAuth() { $('#btnUser').hidden = true; show('auth'); setMode(false); initGoogle(); }
   let gLoaded = false;
   function initGoogle() {
@@ -287,7 +309,7 @@
   /* ── início ───────────────────────────────────────────────────── */
   (async function boot() {
     syncTop(); await loadMe(); syncTop();
-    if (S.user) { $('#btnUser').hidden = false; $('#btnUser').textContent = '👤 ' + S.user.name.split(' ')[0]; goMenu(); const a = (location.search.match(/[?&]auto=([^&]+)/) || [])[1]; if (a) { const [lv, c, h] = a.split(','); newGame({level: Number(lv) || 1, me: c === 'b' ? -1 : 1, hints: h === '1'}); afterMove(); } } else enterAuth();
+    if (S.user) { $('#btnUser').hidden = false; $('#btnUser').innerHTML = '👤<span class="unm"> ' + esc(S.user.name.split(' ')[0]) + '</span>'; goMenu(); const a = (location.search.match(/[?&]auto=([^&]+)/) || [])[1]; if (a) { const [lv, c, h] = a.split(','); newGame({level: Number(lv) || 1, me: c === 'b' ? -1 : 1, hints: h === '1'}); afterMove(); } } else enterAuth();
   })();
   window.__damas = {G, D, S, afterMove, syncPieces: () => syncPieces()};   // depuração
 })();

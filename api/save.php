@@ -11,7 +11,7 @@ $res = dm_with_user($_SESSION['email'], function (array &$u) use ($in, $act) {
             $lvl = (int)($g['level'] ?? 0); $color = ($g['color'] ?? '') === 'b' ? 'b' : 'w'; $moves = $g['moves'] ?? [];
             if ($lvl < 1 || $lvl > 5 || !is_array($moves) || count($moves) > 400) return ['error' => 'Partida inválida.'];
             $clean = []; foreach ($moves as $m) { if (!is_array($m) || count($m) < 2 || count($m) > 14) return ['error' => 'Partida inválida.']; $row = []; foreach ($m as $s) { $s = (int)$s; if ($s < 0 || $s > 63) return ['error' => 'Partida inválida.']; $row[] = $s; } $clean[] = $row; }
-            $u['game'] = ['level' => $lvl, 'color' => $color, 'hints' => !empty($g['hints']), 'hints_used' => !empty($g['hints_used']), 'undo_used' => !empty($g['undo_used']), 'moves' => $clean, 'at' => time()];
+            $u['game'] = ['mode' => ($g['mode'] ?? '') === '2p' ? '2p' : 'ai', 'level' => $lvl, 'color' => $color, 'hints' => !empty($g['hints']), 'hints_used' => !empty($g['hints_used']), 'undo_used' => !empty($g['undo_used']), 'moves' => $clean, 'at' => time()];
             return ['ok' => true];
         }
         case 'clear': $u['game'] = null; return ['ok' => true];

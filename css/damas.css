@@ -119,3 +119,5 @@ table.rk{width:100%;border-collapse:collapse}table.rk td,table.rk th{padding:7px
 @media (max-height:640px) and (orientation:landscape){:root{--sz:min(calc(100svh - 168px),56vw)}.top{padding:2px 2px 4px}.brand span{display:none}.game-grid{grid-template-columns:minmax(0,auto) 1fr}.side{width:auto}.player-bar{min-height:36px;padding:3px 8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .hero-svg{border-radius:14px;box-shadow:0 0 0 6px var(--fr1),0 12px 24px rgba(0,0,0,.45)}
+.seg.v2{grid-template-columns:repeat(2,1fr)}
+@media (max-width:560px){.unm{display:none}.top .ico,.top .chip{min-width:36px;padding:6px 8px}}

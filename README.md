@@ -1,14 +1,18 @@
 # Damas
 
-Jogo de **damas brasileiras** (8×8, captura obrigatória, lei da maioria, dama voadora, pedra captura para trás) para jogar contra o computador, no navegador — celular, tablet e desktop.
+Jogo de **damas brasileiras** (8×8, captura obrigatória, lei da maioria, dama voadora, pedra captura para trás) para jogar contra o computador ou a dois no mesmo aparelho, no navegador — celular, tablet e desktop.
 
 ## Recursos
+- Contra o computador ou **2 jogadores no mesmo aparelho** (partidas a dois não entram no ranking)
 - 5 níveis de dificuldade (IA negamax com poda alfa-beta, tabela de transposição e aprofundamento iterativo, rodando em Web Worker)
 - Treinador: dicas ligáveis, explicação do lance e comentário após cada jogada
 - Desfazer, empate, desistir; partida salva na conta
 - Cadastro/login (nome, e-mail e senha), pontuação e ranking
 - Temas de tabuleiro e sons sintetizados
 - Login com Google opcional (desligado por padrão)
+
+## Atualizar na hospedagem
+Abra `https://seu-site/damas/atualizador.php` e clique em **Atualizar agora**. Ele baixa a versão mais recente deste repositório no GitHub e substitui os arquivos do jogo, sem tocar na pasta `data/` (contas, partidas, ranking e `config.json`) nem no `.htaccess` da raiz. Nada é apagado; o registro fica em `data/atualizador.log`. Precisa da extensão `zip` do PHP (normalmente já ativa).
 
 ## Estrutura
 - `js/engine.js` — regras e IA (JS puro, usado na página e no worker)
